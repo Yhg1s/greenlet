@@ -14,11 +14,18 @@
 
 #include "TGreenlet.hpp"
 
+#ifdef Py_GIL_DISABLED
+#include <atomic>
+#endif
 
-
-// Protected by the GIL. Incremented when we create a main greenlet,
-// in a new thread, decremented when it is destroyed.
+// Incremented when we create a main greenlet, in a new thread, decremented
+// when it is destroyed.
+#ifdef Py_GIL_DISABLED
+static std::atomic<Py_ssize_t> G_TOTAL_MAIN_GREENLETS(0);
+#else
+// Protected by the GIL.
 static Py_ssize_t G_TOTAL_MAIN_GREENLETS;
+#endif
 
 namespace greenlet {
 greenlet::PythonAllocator<MainGreenlet> MainGreenlet::allocator;
@@ -64,7 +71,7 @@ MainGreenlet::thread_state(ThreadState* t) noexcept
 }
 
 
-const BorrowedMainGreenlet
+BorrowedMainGreenlet
 MainGreenlet::main_greenlet() const
 {
     return this->_self;
@@ -121,7 +128,7 @@ MainGreenlet::tp_traverse(visitproc visit, void* arg)
     return Greenlet::tp_traverse(visit, arg);
 }
 
-const OwnedObject&
+OwnedObject&
 MainGreenlet::run() const
 {
     throw AttributeError("Main greenlets do not have a run attribute.");
@@ -142,7 +149,7 @@ MainGreenlet::parent(const BorrowedObject raw_new_parent)
     throw AttributeError("cannot set the parent of a main greenlet");
 }
 
-const OwnedGreenlet
+OwnedGreenlet
 MainGreenlet::parent() const
 {
     return OwnedGreenlet(); // null becomes None
